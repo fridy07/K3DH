@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BBFS Pro Tool - Smart Auto Strategy</title>
+    <style>
+        body { font-family: Arial, sans-serif; background-color: #f4f4f9; padding: 20px; color: #333; }
+        .container { max-width: 800px; margin: auto; background: white; padding: 20px; border-radius: 10px; box-shadow: 0 4px 8px rgba(0,0,0,0.1); }
+        h2 { color: #d63384; text-align: center; }
+        .section { border: 1px solid #ddd; padding: 15px; border-radius: 8px; margin-bottom: 15px; }
+        .section-title { font-weight: bold; color: #555; margin-bottom: 10px; display: block; }
+        input, select, textarea { width: 100%; padding: 8px; margin: 5px 0; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; }
+        .grid-input { display: flex; gap: 10px; }
+        button { width: 100%; padding: 12px; cursor: pointer; border: none; border-radius: 5px; font-weight: bold; margin-top: 10px; }
+        .btn-blue { background-color: #0d6efd; color: white; }
+        .btn-green { background-color: #198754; color: white; font-size: 16px; }
+        textarea { font-family: 'Consolas', monospace; font-size: 13px; }
+        .label-small { font-size: 12px; color: #777; font-style: italic; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>BBFS Pro Tool - Smart Auto</h2>
+
+    <div class="section">
+        <span class="section-title">SMART STRATEGY HELPER</span>
+        <label>History (KopKepEk):</label>
+        <input type="text" id="history" placeholder="Contoh: 642 atau 642|123|456">
+        <span class="label-small">*Input 1 data = 9x9x9 | 2 data = 8x8x8 | 3 data = 7x7x7</span>
+        <button class="btn-blue" onclick="autoSmartGenerate()">AUTO SMART GENERATE</button>
+    </div>
+
+    <div class="section">
+        <span class="section-title">1. POSISI ANGKA (7-9 DIGIT)</span>
+        <div class="grid-input">
+            <div><label>AS</label><input type="text" id="as_val"></div>
+            <div><label>KOP</label><input type="text" id="kop_val"></div>
+            <div><label>KEPALA</label><input type="text" id="kep_val"></div>
+            <div><label>EKOR</label><input type="text" id="ekor_val"></div>
+        </div>
+    </div>
+
+    <span class="section-title">2. HASIL KOMBINASI</span>
+    <textarea id="input_teks" rows="5" placeholder="Hasil pola akan muncul di sini..."></textarea>
+
+    <div class="section">
+        <span class="section-title">3. PENGATURAN MODE & GRUP</span>
+        <label>Mode Harga:</label>
+        <select id="mode_harga" onchange="toggleHarga()">
+            <option value="disk">Diskon (410)</option>
+            <option value="nodisk">Non-Diskon</option>
+        </select>
+        <label>Nominal:</label>
+        <input type="number" id="nominal" value="410" disabled>
+        <label>Grup Pembagi:</label>
+        <input type="number" id="grup_count" value="2">
+        <input type="checkbox" id="filter_kawin" style="width: auto;"> <label>Filter Kawin (Kembar 3)</label>
+    </div>
+
+    <button class="btn-green" onclick="prosesBagi()">HITUNG TOTAL MODAL & PROFIT</button>
+
+    <br><br>
+    <span class="section-title">ANALISA HASIL:</span>
+    <textarea id="output_teks" rows="15" readonly></textarea>
+</div>
+
+<script>
+    function toggleHarga() {
+        const mode = document.getElementById('mode_harga').value;
+        const nom = document.getElementById('nominal');
+        if (mode === "disk") {
+            nom.value = "410";
+            nom.disabled = true;
+        } else {
+            nom.value = "100";
+            nom.disabled = false;
+        }
+    }
+
+    function getDigits(str) {
+        return str.replace(/\D/g, '').split('');
+    }
+
+    function autoSmartGenerate() {
+        const history = document.getElementById('history').value.trim();
+        if (!history) return alert("Masukkan history!");
+
+        const periods = history.split('|').filter(p => p.trim() !== "");
+        const jmlHistory = periods.length;
+        
+        let exKop = new Set(), exKep = new Set(), exEkor = new Set();
+        periods.forEach(p => {
+            if (p.length >= 3) {
+                exKop.add(p[0]); exKep.add(p[1]); exEkor.add(p[2]);
+            }
+        });
+
+        const targetBuang = jmlHistory >= 3 ? 3 : jmlHistory;
+        const hotNums = ['2', '7', '4', '5', '6'];
+
+        function fillToTarget(currentSet, target) {
+            let res = Array.from(currentSet);
+            for (let h of hotNums) {
+                if (res.length >= target) break;
+                if (!res.includes(h)) res.push(h);
+            }
+            return res.slice(0, target);
+        }
+
+        const fKop = fillToTarget(exKop, targetBuang);
+        const fKep = fillToTarget(exKep, targetBuang);
+        const fEkor = fillToTarget(exEkor, targetBuang);
+
+        const digits = "0123456789".split('');
+        document.getElementById('kop_val').value = digits.filter(d => !fKop.includes(d)).join('');
+        document.getElementById('kep_val').value = digits.filter(d => !fKep.includes(d)).join('');
+        document.getElementById('ekor_val').value = digits.filter(d => !fEkor.includes(d)).join('');
+
+        generatePola();
+    }
+
+    function generatePola() {
+        const as = getDigits(document.getElementById('as_val').value);
+        const kop = getDigits(document.getElementById('kop_val').value);
+        const kep = document.getElementById('kep_val').value.split('');
+        const ekor = document.getElementById('ekor_val').value.split('');
+
+        if (kop.length === 0 || kep.length === 0 || ekor.length === 0) {
+            return alert("Isi Kop, Kepala, dan Ekor!");
+        }
+
+        let sets = as.length > 0 ? [as, kop, kep, ekor] : [kop, kep, ekor];
+        
+        // Cartesian Product
+        const r = sets.reduce((a, b) => a.flatMap(d => b.map(e => d + "" + e)), [[]]);
+        document.getElementById('input_teks').value = r.join('*');
+    }
+
+    function prosesBagi() {
+        const rawInput = document.getElementById('input_teks').value.trim();
+        if (!rawInput) return alert("Data kosong!");
+
+        const jmlGrup = parseInt(document.getElementById('grup_count').value);
+        const hargaPerItem = parseInt(document.getElementById('nominal').value);
+        const mode = document.getElementById('mode_harga').value;
+        const filterKawin = document.getElementById('filter_kawin').checked;
+
+        let daftarAwal = rawInput.split('*').filter(a => a.trim() !== "");
+        let daftarFinal = [];
+
+        daftarAwal.forEach(angka => {
+            if (filterKawin) {
+                if (angka.length >= 3 && angka.split('').every(c => c === angka[0])) return;
+            }
+            daftarFinal.push(angka);
+        });
+
+        const hadiahJp = (mode === "disk") ? 400000 : hargaPerItem * 960;
+        const totalData = daftarFinal.length;
+        const totalBiaya = totalData * hargaPerItem;
+        const profit = hadiahJp - totalBiaya;
+
+        let out = `=== ANALISA ${mode.toUpperCase()} ===\n`;
+        out += `Total Angka   : ${totalData}\n`;
+        out += `Modal Total   : Rp ${totalBiaya.toLocaleString()}\n`;
+        out += `Hadiah JP     : Rp ${hadiahJp.toLocaleString()}\n`;
+        out += `PROFIT BERSIH : Rp ${profit.toLocaleString()}\n`;
+        out += "=".repeat(35) + "\n\n";
+
+        if (totalData > 0) {
+            const ukuranGrup = Math.ceil(totalData / jmlGrup);
+            for (let i = 0; i < totalData; i += ukuranGrup) {
+                let grup = daftarFinal.slice(i, i + ukuranGrup);
+                let modalGrup = grup.length * hargaPerItem;
+                out += `GRUP ${(i/ukuranGrup)+1} (${grup.length} angka) - Modal: Rp ${modalGrup.toLocaleString()}\n`;
+                out += grup.join('*') + "#" + hargaPerItem + "\n\n";
+            }
+        }
+        document.getElementById('output_teks').value = out;
+    }
+</script>
+
+</body>
+</html>
